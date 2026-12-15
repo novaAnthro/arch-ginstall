@@ -1,54 +1,63 @@
 # Arch Guide Installer
 
-Интерактивный установщик Arch Linux, собранный на основе пользовательского руководства.
+An interactive Arch Linux installer based on the supplied installation guide.
 
-## Возможности
+## Features
 
-- Базовая установка из Arch ISO в режиме UEFI.
-- Перед форматированием и `pacstrap` Reflector подбирает быстрые HTTPS-зеркала; страна выбирается интерактивно (по умолчанию Russia).
-- Разметка выполняется заранее вручную; скрипт не создаёт разделы.
-- Корневой раздел форматируется в XFS, отдельный `/boot` — в FAT32.
-- Существующий EFI System Partition монтируется в `/efi` и **не форматируется**.
-- Установка GRUB, NetworkManager, PipeWire, NVIDIA-пакетов и базовой системы.
-- Отдельный этап постустановки: Cinnamon/LightDM, наборы приложений, WireGuard/AmneziaVPN, ViPER4Linux-RE, игровые и Android-разработческие пакеты.
+- Base installation from the Arch ISO in UEFI mode.
+- Interactive selection of a disk and its pre-created partitions.
+- Reflector selects fast HTTPS mirrors before any partition is formatted or `pacstrap` is run. The country can be chosen interactively; the default is `Russia`.
+- The root partition is formatted as XFS; the separate `/boot` partition is formatted as FAT32.
+- The existing EFI System Partition mounted at `/efi` is preserved and is never formatted.
+- Installs GRUB, NetworkManager, PipeWire, NVIDIA packages, and the base system.
+- Separate post-installation mode for Cinnamon/LightDM, application groups, WireGuard/AmneziaVPN, ViPER4Linux-RE, gaming tools, and Android development tools.
 
-## Использование
+## Requirements and partition layout
 
-Загрузитесь с Arch ISO в UEFI-режиме, подключите интернет и подготовьте разделы вручную (например, через `cfdisk`). Затем:
+Boot the Arch ISO in UEFI mode and connect to the Internet. Create the partitions manually (for example, with `cfdisk`) before running the installer.
+
+The installer expects three separate partitions on the selected disk:
+
+| Mount point | Required format | Behavior |
+|---|---|---|
+| `/` | XFS | Formatted by the installer |
+| `/boot` | FAT32 | Formatted by the installer |
+| `/efi` | Existing FAT32 EFI System Partition | Preserved; not formatted |
+
+Secure Boot must be disabled when using the standard unsigned GRUB installation.
+
+## Usage
+
+Download and run from the Arch ISO as root:
 
 ```bash
 curl -LO https://raw.githubusercontent.com/novaAnthro/arch-ginstall/main/arch-install.sh
 chmod +x arch-install.sh
-sudo bash arch-install.sh
+bash arch-install.sh
 ```
 
-После завершения базовой установки загрузитесь в установленную систему и выполните:
+After the base installation, reboot into the installed system and run post-installation as your regular user:
 
 ```bash
 bash ~/arch-install.sh --post
 ```
 
-Справка:
+Show help:
 
 ```bash
 bash arch-install.sh --help
 ```
 
-## Важные предупреждения
+## Important notes
 
-- Скрипт предназначен для конкретной схемы UEFI-разделов и конфигурации из исходного руководства, а не для произвольного компьютера.
-- Он форматирует выбранные разделы `/` и `/boot`. Все данные на них будут уничтожены.
-- ESP в `/efi` сохраняется без форматирования. Убедитесь, что выбран именно нужный EFI System Partition.
-- Установщик не создаёт таблицу разделов и не проверяет наличие резервной копии.
-- Для стандартной установки GRUB Secure Boot должен быть отключён.
-- Обнаружение Windows через os-prober зависит от доступности Windows EFI-загрузчика; при необходимости конфигурацию GRUB можно пересоздать после первой загрузки.
-- В конфигурации задано 16 ГБ ZRAM и файл подкачки 32 ГБ. Учитывайте требования к свободному месту.
-- AUR-пакеты и сторонние dotfiles устанавливаются только после отдельного подтверждения.
+- The installer does not create or resize partitions.
+- It erases all data on the selected root (`/`) and `/boot` partitions. Verify the selected devices carefully.
+- The existing ESP mounted at `/efi` is preserved.
+- Windows detection depends on whether `os-prober` can access the Windows EFI loader. If Windows is missing from GRUB, regenerate the GRUB configuration after booting into Arch.
+- The default configuration creates 16 GiB of ZRAM and a 32 GiB swap file. Adjust these values if your system has limited RAM or disk space.
+- AUR packages and third-party dotfiles are installed only after separate confirmation.
+- The script has not been validated through a complete installation on physical hardware. Test it on a virtual machine or a spare drive first.
 
-## Проверки
+## Version
 
-Для версии 1.2.0 выполнена проверка синтаксиса Bash (`bash -n`) и справки (`--help`). Полноценная установка на реальном оборудовании не проводилась. Перед использованием проверьте скрипт и выбранные разделы.
-
-## Версия
-
-`1.2.0`
+`1.2.1`
