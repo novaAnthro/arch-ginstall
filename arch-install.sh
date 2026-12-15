@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-SCRIPT_VERSION='1.1.0'
+SCRIPT_VERSION='1.2.0'
 LOG_FILE="${LOG_FILE:-/tmp/arch-install-$(date +%Y%m%d-%H%M%S).log}"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
@@ -32,6 +32,35 @@ Arch Guide Installer v${SCRIPT_VERSION}
 ВНИМАНИЕ: установка форматирует выбранный Linux-раздел и выбранный раздел /boot.
 Существующий ESP, монтируемый в /efi, не форматируется. Используется GRUB для UEFI.
 USAGE
+}
+
+configure_fast_mirrors() {
+  local country tmp_mirrorlist
+  read -r -p 'Страна для поиска зеркал Reflector [Russia]: ' country
+  country=${country:-Russia}
+
+  if ! command -v reflector >/dev/null 2>&1; then
+    info 'Reflector не найден. Устанавливаю его в Live-среду...'
+    pacman -Sy --needed --noconfirm reflector || {
+      warn 'Не удалось установить Reflector. Будут использованы текущие зеркала.'
+      return 0
+    }
+  fi
+
+  tmp_mirrorlist="$(mktemp /tmp/arch-mirrorlist.XXXXXX)"
+  info "Поиск быстрых HTTPS-зеркал для страны: $country ..."
+  if reflector --country "$country" --protocol https --latest 20 \
+      --sort rate --connection-timeout 5 --download-timeout 10 \
+      --save "$tmp_mirrorlist" && grep -qE '^Server[[:space:]]*=' "$tmp_mirrorlist"; then
+    cp "$tmp_mirrorlist" /etc/pacman.d/mirrorlist
+    rm -f "$tmp_mirrorlist"
+    info 'Список зеркал обновлён. Первые выбранные зеркала:'
+    grep -E '^Server[[:space:]]*=' /etc/pacman.d/mirrorlist | head -n 5
+  else
+    rm -f "$tmp_mirrorlist"
+    warn 'Reflector не смог получить подходящие зеркала; исходный mirrorlist сохранён.'
+    confirm 'Продолжить с текущими зеркалами?' || die 'Остановка до форматирования разделов.'
+  fi
 }
 
 select_disk() {
@@ -91,6 +120,9 @@ install_live() {
   read -r -p 'Часовой пояс [Europe/Moscow]: ' timezone
   timezone=${timezone:-Europe/Moscow}
   [[ -e "/usr/share/zoneinfo/$timezone" ]] || die "Неизвестный часовой пояс: $timezone"
+
+  # Select working mirrors before any destructive formatting and before pacstrap.
+  configure_fast_mirrors
 
   info 'Форматирование выбранных разделов...'
   mkfs.fat -F 32 "$boot_part"
