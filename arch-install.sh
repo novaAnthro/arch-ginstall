@@ -20,6 +20,25 @@ confirm() {
 require_root() { [[ $EUID -eq 0 ]] || die 'Run this script as root.'; }
 require_cmd() { command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"; }
 
+prompt_password_pair() {
+  local label="$1" first second
+  while true; do
+    read -r -s -p "$label: " first
+    printf '\n'
+    read -r -s -p "Confirm $label: " second
+    printf '\n'
+    [[ -n "$first" ]] || { warn 'Password cannot be empty.'; continue; }
+    [[ "$first" != *:* ]] || { warn 'Passwords cannot contain a colon.'; continue; }
+    if [[ "$first" == "$second" ]]; then
+      printf '%s' "$first"
+      unset second
+      return 0
+    fi
+    warn 'Passwords do not match. Try again.'
+    unset first second
+  done
+}
+
 usage() {
   cat <<USAGE
 Arch Guide Installer v${SCRIPT_VERSION}
@@ -114,6 +133,9 @@ install_live() {
   read -r -p 'Username for the regular user account [user]: ' username
   username=${username:-user}
   [[ "$username" =~ ^[a-z_][a-z0-9_-]*\$?$ ]] || die 'Invalid username.'
+  user_password="$(prompt_password_pair 'Regular user password')"
+  root_password="$(prompt_password_pair 'Root password')"
+
   read -r -p 'Hostname [arch-pc]: ' hostname
   hostname=${hostname:-arch-pc}
   [[ "$hostname" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || die 'Invalid hostname.'
@@ -158,9 +180,7 @@ locale-gen
 echo 'LANG=en_US.UTF-8' > /etc/locale.conf
 echo "$INSTALL_HOSTNAME" > /etc/hostname
 
-passwd
 useradd -m -G wheel,video,audio -s /bin/bash "$INSTALL_USERNAME"
-passwd "$INSTALL_USERNAME"
 printf '\n%%wheel ALL=(ALL:ALL) ALL\n' > /etc/sudoers.d/10-wheel
 chmod 0440 /etc/sudoers.d/10-wheel
 visudo -cf /etc/sudoers
@@ -191,6 +211,10 @@ mkinitcpio -P
 grub-install --target=x86_64-efi --efi-directory=/efi --bootloader-id=Arch --recheck
 grub-mkconfig -o /boot/grub/grub.cfg
 CHROOT
+
+  # Set both passwords non-interactively; secrets are sent through stdin, not argv.
+  printf 'root:%s\n%s:%s\n' "$root_password" "$username" "$user_password" | arch-chroot /mnt chpasswd
+  unset root_password user_password
 
   # Ship this same script into the new system for the separate desktop/post-install phase.
   install -Dm755 "$0" /mnt/home/"$username"/arch-install.sh
