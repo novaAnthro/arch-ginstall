@@ -5,7 +5,7 @@ set -Eeuo pipefail
 IFS=$'\n\t'
 
 SCRIPT_VERSION='1.1.0'
-LOG_FILE="\${LOG_FILE:-/tmp/arch-install-$(date +%Y%m%d-%H%M%S).log}"
+LOG_FILE="${LOG_FILE:-/tmp/arch-install-$(date +%Y%m%d-%H%M%S).log}"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
 RED=$'\033[31m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RESET=$'\033[0m'
@@ -22,7 +22,7 @@ require_cmd() { command -v "$1" >/dev/null 2>&1 || die "Не найдена ко
 
 usage() {
   cat <<USAGE
-Arch Guide Installer v\${SCRIPT_VERSION}
+Arch Guide Installer v${SCRIPT_VERSION}
 
 Использование:
   bash arch-install.sh          Интерактивная установка из Arch ISO
@@ -75,7 +75,7 @@ install_live() {
   esp_parent="$(lsblk -no PKNAME "$esp_part" | xargs)"
   [[ "$root_parent" == "$disk_name" && "$boot_parent" == "$disk_name" && "$esp_parent" == "$disk_name" ]] || die 'Все три выбранных раздела должны принадлежать выбранному диску.'
   esp_fs="$(blkid -s TYPE -o value "$esp_part" 2>/dev/null || true)"
-  [[ "$esp_fs" == 'vfat' ]] || die "Раздел /efi должен быть существующим FAT ESP (сейчас: \${esp_fs:-неизвестно}). Он не будет форматироваться."
+  [[ "$esp_fs" == 'vfat' ]] || die "Раздел /efi должен быть существующим FAT ESP (сейчас: ${esp_fs:-неизвестно}). Он не будет форматироваться."
   echo
   echo 'Будут использованы:'
   printf '  Диск:       %s\n  /:          %s (будет отформатирован в XFS)\n  /boot:      %s (будет отформатирован в FAT32)\n  /efi:       %s (содержимое сохранится)\n' "$disk" "$root_part" "$boot_part" "$esp_part"
@@ -83,13 +83,13 @@ install_live() {
   confirm 'Продолжить? Это уничтожит данные на разделах / и /boot' || die 'Отменено пользователем.'
 
   read -r -p 'Имя пользователя для обычной учётной записи [user]: ' username
-  username=\${username:-user}
+  username=${username:-user}
   [[ "$username" =~ ^[a-z_][a-z0-9_-]*\$?$ ]] || die 'Некорректное имя пользователя.'
   read -r -p 'Имя компьютера [arch-pc]: ' hostname
-  hostname=\${hostname:-arch-pc}
+  hostname=${hostname:-arch-pc}
   [[ "$hostname" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || die 'Некорректное имя компьютера.'
   read -r -p 'Часовой пояс [Europe/Moscow]: ' timezone
-  timezone=\${timezone:-Europe/Moscow}
+  timezone=${timezone:-Europe/Moscow}
   [[ -e "/usr/share/zoneinfo/$timezone" ]] || die "Неизвестный часовой пояс: $timezone"
 
   info 'Форматирование выбранных разделов...'
@@ -271,7 +271,7 @@ post_install() {
   info 'Выбранные этапы постустановки завершены.'
 }
 
-case "\${1:-}" in
+case "${1:-}" in
   --help|-h) usage ;;
   --post) post_install ;;
   '') install_live ;;
