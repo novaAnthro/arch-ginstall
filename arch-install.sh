@@ -4,7 +4,7 @@
 set -Eeuo pipefail
 IFS=$'\n\t'
 
-SCRIPT_VERSION='1.2.2'
+SCRIPT_VERSION='1.2.3'
 LOG_FILE="${LOG_FILE:-/tmp/arch-install-$(date +%Y%m%d-%H%M%S).log}"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
@@ -24,14 +24,14 @@ prompt_password_pair() {
   local label="$1" first second
   while true; do
     read -r -s -p "$label: " first
-    printf '\n'
+    printf '\n' >&2
     read -r -s -p "Confirm $label: " second
-    printf '\n'
+    printf '\n' >&2
     [[ -n "$first" ]] || { warn 'Password cannot be empty.'; continue; }
     [[ "$first" != *:* ]] || { warn 'Passwords cannot contain a colon.'; continue; }
     if [[ "$first" == "$second" ]]; then
-      printf '%s' "$first"
-      unset second
+      REPLY="$first"
+      unset first second
       return 0
     fi
     warn 'Passwords do not match. Try again.'
@@ -133,8 +133,11 @@ install_live() {
   read -r -p 'Username for the regular user account [user]: ' username
   username=${username:-user}
   [[ "$username" =~ ^[a-z_][a-z0-9_-]*\$?$ ]] || die 'Invalid username.'
-  user_password="$(prompt_password_pair 'Regular user password')"
-  root_password="$(prompt_password_pair 'Root password')"
+  prompt_password_pair 'Regular user password'
+  user_password="$REPLY"
+  prompt_password_pair 'Root password'
+  root_password="$REPLY"
+  unset REPLY
 
   read -r -p 'Hostname [arch-pc]: ' hostname
   hostname=${hostname:-arch-pc}
@@ -213,7 +216,10 @@ grub-mkconfig -o /boot/grub/grub.cfg
 CHROOT
 
   # Set both passwords non-interactively; secrets are sent through stdin, not argv.
-  printf 'root:%s\n%s:%s\n' "$root_password" "$username" "$user_password" | arch-chroot /mnt chpasswd
+  if ! printf 'root:%s\n%s:%s\n' "$root_password" "$username" "$user_password" | arch-chroot /mnt chpasswd; then
+    unset root_password user_password
+    die 'Failed to set account passwords. The base system and bootloader were installed, but passwords must be set manually from the live ISO or recovery environment.'
+  fi
   unset root_password user_password
 
   # Ship this same script into the new system for the separate desktop/post-install phase.
